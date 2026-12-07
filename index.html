@@ -876,6 +876,58 @@ document.addEventListener('DOMContentLoaded', function() {
   requestAnimationFrame(loop);
   
   engine.log('system', 'Canvas RPG Single File initialized');
+
+function initAudio() {
+  if (howlInitialized) return;
+  try {
+    const testSound = new Audio();
+    if (testSound.canPlayType) {
+      engine.log("audio", "Audio context initialized");
+    }
+    howlInitialized = true;
+  } catch (e) {
+    engine.log("warning", "Audio initialization: " + e.message);
+  }
+}
+
+function preloadSounds() {
+  const soundsToLoad = [
+    "sword_qi.wav", "sword_clash.wav", "whoosh.wav", "arrow.wav", "thunder.wav",
+    "click.wav", "confirm.wav", "error.wav", "level_up.wav",
+    "spell_cast.wav", "breakthrough.wav", "talisman_burn.wav", "qi_charge.wav"
+  ];
+
+  soundsToLoad.forEach(soundName => {
+    const audio = new Audio("assets/sounds/" + soundName);
+    audio.load();
+    engine._preloadedSounds = engine._preloadedSounds || {};
+    engine._preloadedSounds[soundName] = audio;
+  });
+}
+
+// Initialize sound system flag
+let howlInitialized = false;
+
+// Asset integration for Canvas RPG
+// Load sounds from assets/sounds directory
+const assetSounds = {
+  sword_qi: ["sword_qi-01.wav", "sword_qi-02.wav", "sword_qi-03.wav"],
+  sword_clash: "sword_clash.wav",
+  whoosh: "whoosh.wav",
+  arrow: "arrow.wav",
+  thunder: "thunder.wav",
+  click: "click.wav",
+  confirm: "confirm.wav",
+  error: "error.wav",
+  level_up: "level_up.wav",
+  spell_cast: "spell_cast.wav",
+  breakthrough: "breakthrough.wav",
+  talisman_burn: "talisman_burn.wav",
+  qi_charge: "qi_charge.wav"
+};
+
+// Start audio initialization when document is ready
+});
   engine.log('system', 'Tile size: 32px, Map: ' + engine.canvas.width/32 + 'x' + engine.canvas.height/32);
   engine.log('system', 'Player starting at grid (1, 1)');
 });

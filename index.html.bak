@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Dragon's Lair — Canvas RPG (Single File)</title>
+<style>
+/* ============================================================
+   CORE ENGINE STYLES (inlined from style.css)
+   ============================================================ */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: #07050a;
+  overflow: hidden;
+  font-family: Georgia, serif;
+}
+body { display: flex; align-items: center; justify-content: center; }
+
+#rpg-ui-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  min-height: 480px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #1a1220 0%, #07050a 70%);
+}
+
+#game-canvas {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  image-rendering: pixelated;
+  background: #0b0910;
+  box-shadow: 0 0 60px rgba(201,160,80,0.25), 0 0 0 2px #3a2e1d;
+  z-index: 1;
+}
+
+#rpg-top-bar {
+  position: absolute;
+  top: 10px; left: 10px; right: 10px;
+  height: auto;
+  padding: 10px 12px;
+  background: linear-gradient(180deg, rgba(15,12,20,0.96), rgba(15,12,20,0.85));
+  border: 1px solid #3a2e1d;
+  border-radius: 6px;
+  z-index: 1010;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+#rpg-inventory-panel {
+  top: auto;
+  bottom: 16px;
+  right: 10px;
+  width: 300px;
+  max-height: 55%;
+  background: rgba(24,20,32,0.96);
+  border: 1px solid #3a2e1d;
+  border-radius: 6px;
+}
+
+#rpg-message-log {
+  bottom: 16px;
+  left: 10px;
+  width: min(420px, 48vw);
+  height: 132px;
+  background: rgba(10,8,14,0.8);
+  border: 1px solid #2a2030;
+  border-radius: 6px;
+  z-index: 1010;
+}
+
+#rpg-dialogue-modal {
+  bottom: 170px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 92%);
+}
+
+#rpg-action-pad {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  gap: 10px;
+  z-index: 1040;
+}
+
+.rpg-action-btn {
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  border: 2px solid #c9a050;
+  background: linear-gradient(180deg, #3d3024, #1f1710);
+  color: #ffd700;
+  font-weight: bold;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.rpg-action-btn:active { transform: scale(0.92); background: #c9a050; color: #000; }
+
+.rpg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5,3,8,0.88);
+}
+.rpg-overlay.hidden { display: none; }
+
+#rpg-screen-overlay { position: absolute; inset: 0; }
+#rpg-screen-overlay.hidden { display: none; }
+
+.rpg-class-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.rpg-class-btn { padding: 12px; font-size: 1rem; display: flex; flex-direction: column; gap: 4px; }
+.rpg-class-btn small { color: #9e917d; font-size: 0.8rem; }
+
+.rpg-overlay-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+.rpg-item-details { padding: 10px 14px; font-size: 0.85rem; color: #e6dcc8; }
+.rpg-item-details-title { font-family: var(--rpg-font-title); color: #ffd700; font-weight: bold; margin-bottom: 6px; }
+
+.toast {
+  position: absolute;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20,16,26,0.95);
+  border: 1px solid #c9a050;
+  color: #ffd700;
+  padding: 8px 18px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  z-index: 2100;
+  display: none;
+}
+
+@media (max-width: 900px) {
+  #rpg-message-log { width: 40vw; }
+  #rpg-inventory-panel { width: 240px; }
+}
+</style>
+</head>
+<body>
+<div id="rpg-ui-container">
+  <canvas id="game-canvas" width="720" height="540"></canvas>
+  <div id="rpg-top-bar">
+    <div class="rpg-top-stats">
+      <div class="rpg-player-profile">
+        <div class="rpg-avatar-box">⚔️</div>
+        <div>
+          <div id="player-name" class="rpg-name-level" style="justify-content:flex-start">Hero</div>
+          <div id="level-label" class="rpg-level-badge">Lv 1</div>
+        </div>
+      </div>
+      <div class="rpg-bar-container" style="min-width:260px; flex:1;">
+        <div class="rpg-bar-row">
+          <span>HP</span>
+          <div class="rpg-bar rpg-bar-hp"><div id="hp-fill-bar" class="rpg-bar-fill" style="width:100%"></div></div>
+          <span id="hp-fill" class="rpg-bar-text">100/100</span>
+        </div>
+        <div class="rpg-bar-row">
+          <span>MP</span>
+          <div class="rpg-bar rpg-bar-mp"><div id="mp-fill-bar" class="rpg-bar-fill" style="width:100%"></div></div>
+          <span id="mp-fill" class="rpg-bar-text">50/50</span>
+        </div>
+        <div class="rpg-bar-row">
+          <span>XP</span>
+          <div class="rpg-bar rpg-bar-xp"><div id="xp-fill-bar" class="rpg-bar-fill" style="width:0%"></div></div>
+          <span id="xp-fill" class="rpg-bar-text">0/100</span>
+        </div>
+      </div>
+      <div>
+        <div id="gold-label" class="rpg-stat-pill">Gold 0</div>
+        <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+          <span id="stats-hp" class="rpg-stat-pill">HP 100</span>
+          <span id="stats-mp" class="rpg-stat-pill">MP 50</span>
+          <span id="stats-atk" class="rpg-stat-pill">ATK 15</span>
+          <span id="stats-def" class="rpg-stat-pill">DEF 5</span>
+          <span id="stats-spd" class="rpg-stat-pill">SPD 4</span>
+        </div>
+      </div>
+    </div>
+    <button id="btn-character-status" class="rpg-action-btn" title="Character Status (C)">⚗️</button>
+    <button id="btn-settings" class="rpg-action-btn" title="Settings (S)">⚙️</button>
+  </div>
+  <div id="rpg-player-info" style="position:absolute; top:110px; left:12px; z-index:1010; min-width:190px; background:rgba(15,12,20,0.85); border:1px solid #3a2e1d; border-radius:6px; padding:8px 12px;">
+    <div class="rpg-panel-header" style="padding:0 0 6px 0; border:none;"><span class="rpg-panel-title">Status</span></div>
+    <div id="stats-list">
+      <div class="rpg-stat-row"><span>Level</span><span id="stat-level">1</span></div>
+      <div class="rpg-stat-row"><span>Max HP</span><span id="stat-maxhp">100</span></div>
+      <div class="rpg-stat-row"><span>Max MP</span><span id="stat-maxmp">50</span></div>
+      <div class="rpg-stat-row"><span>Attack</span><span id="stat-atk">15</span></div>
+      <div class="rpg-stat-row"><span>Defense</span><span id="stat-def">5</span></div>
+      <div class="rpg-stat-row"><span>Speed</span><span id="stat-spd">4</span></div>
+      <div class="rpg-stat-row"><span>XP to Next</span><span id="stat-xp">100</span></div>
+    </div>
+  </div>
+  <div id="rpg-inventory-panel">
+    <div class="rpg-panel-header">
+      <span class="rpg-panel-title">Inventory</span>
+      <button id="btnInventory" class="rpg-close-btn" title="Close">✕</button>
+    </div>
+    <div id="inventory-grid" class="rpg-inventory-grid"></div>
+    <div id="item-details" class="rpg-item-details">Click an item to inspect or use it.</div>
+    <div class="rpg-inventory-footer">Keys 1-3 to use items · Q to use ability</div>
+  </div>
+  <div id="rpg-message-log">
+    <div class="rpg-log-header"><span class="rpg-panel-title">Log</span></div>
+    <div id="rpg-message-log-content"></div>
+  </div>
+  <!-- Character Status Screen -->
+  <div id="rpg-character-screen">
+    <div id="rpg-char-content">
+      <button id="rpg-char-close" aria-label="Close character screen">×</button>
+      <div id="rpg-char-header">
+        <div id="rpg-char-avatar" class="rpg-avatar-box">⚗️</div>
+        <div id="rpg-char-name-lvl">
+          <div id="rpg-char-name" class="rpg-name-level">Hero</div>
+          <div id="rpg-char-lvl" class="rpg-level-badge">Lv 1</div>
+        </div>
+      </div>
+      <div id="rpg-char-progress">
+        <div class="rpg-char-progress-label">Chapter Progress</div>
+        <div style="height: 8px; background: var(--rpg-bg-inset); border: 1px solid var(--rpg-border-inner); border-radius: 4px; overflow: hidden;">
+          <div id="rpg-char-progress-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--rpg-hp-start), var(--rpg-hp-end));"></div>
+        </div>
+        <div style="margin-top: 8px; font-size: 0.85rem; color: var(--rpg-text-muted);">
+          Chapter <span id="rpg-char-chapter">1</span> — Qi Level <span id="rpg-char-qi-level">1</span> — Player initialized
+        </div>
+      </div>
+      <div id="rpg-char-element"></div>
+      <div id="rpg-char-status-details" style="margin-top: 16px; font-size: 0.9rem; line-height: 1.6;">
+        <div>Max HP: <span id="rpg-char-max-hp">100</span></div>
+        <div>Max MP: <span id="rpg-char-max-mp">50</span></div>
+        <div>Attack: <span id="rpg-char-attack">15</span></div>
+        <div>Defense: <span id="rpg-char-defense">5</span></div>
+        <div>Speed: <span id="rpg-char-speed">4</span></div>
+        <div>XP: <span id="rpg-char-xp">0</span> / <span id="rpg-char-xp-to-next">100</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Combat Turn Indicator -->
+  <div id="rpg-combat-turn">Turn 1</div>
+  <!-- Combat Target Info -->
+  <div id="rpg-combat-target">
+    <div id="rpg-combat-target-name">Enemy Name</div>
+    <div style="margin: 8px 0; font-size: 0.85rem; color: #e6dcc8;">
+      HP: <span id="rpg-combat-target-hp">250</span> / <span id="rpg-combat-target-max-hp">250</span>
+    </div>
+    <div style="font-size: 0.75rem; color: #9e917d;">Defeat to advance narrative</div>
+  </div>
+  <!-- World Map Interface -->
+  <div id="rpg-map-interface">
+    <div>
+      <div id="rpg-map-info">
+        Select a region to explore the world map.<br/>
+        Use the navigation controls to move between regions.
+      </div>
+      <canvas id="rpg-map-canvas" width="320" height="240" style="background: #0b0910; border: 2px solid #c9a050; border-radius: 6px; margin: 16px 0;"></canvas>
+    </div>
+    <div id="rpg-map-region" class="rpg-map-region">
+      <span id="rpg-map-region-accent" class="rpg-map-region-accent"></span>Hutan Bambu (Level 1-12)
+    </div>
+    <div id="rpg-map-btns">
+      <button class="rpg-btn" onclick="navigateMap('prev')">Prev Region</button>
+      <button class="rpg-btn" onclick="navigateMap('next')">Next Region</button>
+    </div>
+    <button id="btn-close-map" class="rpg-btn" style="margin-top: 12px;">Close Map</button>
+  </div>
+  <!-- Expanded Quest Tracking Panel -->
+  <div id="rpg-quest-panel">
+    <div id="rpg-quest-panel-header">
+      <span id="rpg-quest-panel-title">Quest Log</span>
+      <button id="rpg-quest-panel-close" aria-label="Close quest log">✕</button>
+    </div>
+    <div id="rpg-quest-panel-list">
+      <div class="rpg-stat-row pending">
+        <span class="rpg-quest-step-dot pending" title="Not started"></span>
+        <span>Find the Dragon Key</span>
+      </div>
+      <div class="rpg-stat-row pending">
+        <span class="rpg-quest-step-dot pending" title="Not started"></span>
+        <span>Defeat the Dragon Boss</span>
+      </div>
+    </div>
+    <div id="rpg-quest-panel-footer">
+      Main Quest: Slay the Dragon Boss — Locate the Dragon Key, unlock the inner chamber, and defeat the Dragon Boss to liberate the realm.
+    </div>
+  </div>
+  <!-- Settings / Options Menu -->
+  <div id="rpg-settings-menu">
+    <button id="rpg-settings-close" aria-label="Close settings">×</button>
+    <div id="rpg-settings-category">
+      <h3>Audio</h3>
+      <div id="rpg-audio-controls" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <label>Master Volume</label>
+          <select id="audio-volume" class="rpg-settings-option">
+            <option value="0.0">Mute</option>
+            <option value="0.3">Low</option>
+            <option value="0.6" selected>Medium</option>
+            <option value="1.0">High</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Music</label>
+          <select id="audio-music" class="rpg-settings-option">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Sound Effects</label>
+          <select id="audio-sfx" class="rpg-settings-option">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-category">
+      <h3>Controls</h3>
+      <div id="rpg-controls-display" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <label>Movement</label>
+          <span>WASD / Arrow Keys</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Interact</label>
+          <span>E Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Ability</label>
+          <span>Q Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Inventory</label>
+          <span>I Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Menu</label>
+          <span>Esc Key</span>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-category">
+      <h3>Display</h3>
+      <div id="rpg-display-options" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <label>Font Family</label>
+          <select id="font-family" class="rpg-settings-option">
+            <option value="Cinzel">Cinzel (Title)</option>
+            <option value="Press Start 2P">Press Start 2P (UI)</option>
+            <option value="Georgia">Georgia (Body)</option>
+            <option selected>MedievalSharp (Default)</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Font Size</label>
+          <select id="font-size" class="rpg-settings-option">
+            <option value="12px">Small</option>
+            <option value="14px" selected>Medium</option>
+            <option value="16px">Large</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Theme</label>
+          <select id="theme" class="rpg-settings-option">
+            <option value="wuxia">Wuxia Dark Fantasy</option>
+            <option value="standard">Standard RPG</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-footer">
+      Canvas RPG — Wuxia Edition<br/>
+      v1.0.0
+    </div>
+  </div>
+  <!-- Character Status Screen (Standalone duplicate) -->
+  <div id="rpg-character-screen-standalone">
+    <div id="rpg-char-content-standalone">
+      <button id="rpg-char-close-standalone" aria-label="Close character screen">×</button>
+      <div id="rpg-char-header-standalone">
+        <div id="rpg-char-avatar-standalone" class="rpg-avatar-box">⚗️</div>
+        <div id="rpg-char-name-lvl-standalone">
+          <div id="rpg-char-name-standalone" class="rpg-name-level">Hero</div>
+          <div id="rpg-char-lvl-standalone" class="rpg-level-badge">Lv 1</div>
+        </div>
+      </div>
+      <div id="rpg-char-progress-standalone">
+        <div class="rpg-char-progress-label">Chapter Progress</div>
+        <div style="height: 8px; background: var(--rpg-bg-inset); border: 1px solid var(--rpg-border-inner); border-radius: 4px; overflow: hidden;">
+          <div id="rpg-char-progress-fill-standalone" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--rpg-hp-start), var(--rpg-hp-end));"></div>
+        </div>
+        <div style="margin-top: 8px; font-size: 0.85rem; color: var(--rpg-text-muted);">
+          Chapter <span id="rpg-char-chapter-standalone">1</span> — Qi Level <span id="rpg-char-qi-level-standalone">1</span>
+        </div>
+      </div>
+      <div id="rpg-char-element-standalone"></div>
+      <div id="rpg-char-status-details-standalone" style="margin-top: 16px; font-size: 0.9rem; line-height: 1.6;">
+        <div>Max HP: <span id="rpg-char-max-hp-standalone">100</span></div>
+        <div>Max MP: <span id="rpg-char-max-mp-standalone">50</span></div>
+        <div>Attack: <span id="rpg-char-attack-standalone">15</span></div>
+        <div>Defense: <span id="rpg-char-defense-standalone">5</span></div>
+        <div>Speed: <span id="rpg-char-speed-standalone">4</span></div>
+        <div>XP: <span id="rpg-char-xp-standalone">0</span> / <span id="rpg-char-xp-to-next-standalone">100</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- Game Over Screen -->
+  <div id="game-over-screen" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title game-over">GAME OVER</div>
+      <div class="rpg-screen-msg">The realm mourns your fall.</div>
+      <button id="btn-restart" class="rpg-btn">Try Again</button>
+    </div>
+  </div>
+  <!-- Victory Screen -->
+  <div id="victory-screen" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title victory">VICTORY</div>
+      <div class="rpg-screen-msg">The Dragon is slain. The realm is saved!</div>
+      <button id="btn-restart-victory" class="rpg-btn">Play Again</button>
+    </div>
+  </div>
+  <!-- Start Screen Overlay -->
+  <div id="start-screen-overlay" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title">DRAGON'S LAIR</div>
+      <div class="rpg-screen-msg">A Canvas RPG — choose your hero to begin.</div>
+      <div class="rpg-class-list">
+        <button class="rpg-btn rpg-class-btn" data-start-class="warrior">🛡️ Warrior<small>High HP and defense</small></button>
+        <button class="rpg-btn rpg-class-btn" data-start-class="mage">🔮 Mage<small>High MP and spell damage</small></button>
+        <button class="rpg-btn rpg-class-btn" data-start-class="rogue">🗡️ Rogue<small>High speed and critical hits</small></button>
+      </div>
+      <div class="rpg-screen-msg" style="font-size:0.8rem; color:#9e917d;">
+        WASD / Arrows: Move · E: Interact · Q: Ability · 1-3: Item · I: Inventory
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+   INCLUDED JAVASCRIPT SYSTEMS
+   ============================================================ -->
+<script>
+// ============================================================
+// RPG SPECIFICATIONS (from rpg_specs.json)
+// ============================================================
+window.RPG_SPECS = {
+  "gameMetadata": {
+    "title": "Dragon's Lair — Canvas RPG",
+    "version": "1.0.0",
+    "author": "Canvas RPG Port",
+    "tileSize": 32,
+    "mapGrid": {
+      "columns": 20,
+      "rows": 15
+    }
+  },
+  "player": {
+    "baseStats": {
+      "hp": 100,
+      "maxHp": 100,
+      "mp": 50,
+      "maxMp": 50,
+      "attack": 15,
+      "defense": 5,
+      "speed": 4
+    }
+  }
+};
+</script>
+
+<script>
+// ============================================================
+// WORLD DATA FROM world_data.json (key structures inlined)
+// ============================================================
+// Administrative hierarchy: 3 empires → 15 kingdoms → 45 provinces → 135 kabupaten → 405 kecamatan → 1215 desa
+// Code format: B01-P01-K01-C01-D01 (Empire-Kingdom-Province-Kabupaten-Kecamatan-Desa)
+
+// 3 Empires
+const EMPIRES = {
+  B: { id: 'B', name: 'Allied 9 Kingdoms West', kingdoms: 9, alignment: 'good' },
+  U: { id: 'U', name: "Traveler's Empire", kingdoms: 3, alignment: 'neutral' },
+  T: { id: 'T', name: 'Eastern Empire', kingdoms: 3, alignment: 'evil' }
+};
+
+// 15 Kingdoms (simplified - key names)
+const KINGDOMS = {
+  B01: { name: 'Kingdom of Yun', empire: 'B', alignment: 'good' },
+  B02: { name: 'Kingdom of Jiang', empire: 'B', alignment: 'good' },
+  B03: { name: 'Kingdom of Chen', empire: 'B', alignment: 'good' },
+  B04: { name: 'Kingdom of Li', empire: 'B', alignment: 'neutral' },
+  B05: { name: 'Kingdom of Zhao', empire: 'B', alignment: 'neutral' },
+  B06: { name: 'Kingdom of Wu', empire: 'B', alignment: 'neutral' },
+  B07: { name: 'Kingdom of Huang', empire: 'B', alignment: 'good' },
+  B08: { name: 'Kingdom of Mei', empire: 'B', alignment: 'good' },
+  B09: { name: 'Kingdom of Su', empire: 'B', alignment: 'good' },
+  U01: { name: 'Kingdom of Lan', empire: 'U', alignment: 'neutral' },
+  U02: { name: 'Kingdom of Ya', empire: 'U', alignment: 'neutral' },
+  U03: { name: 'Kingdom of Xian', empire: 'U', alignment: 'neutral' },
+  T01: { name: 'Kingdom of Mo', empire: 'T', alignment: 'evil' },
+  T02: { name: 'Kingdom of Luo', empire: 'T', alignment: 'evil' },
+  T03: { name: 'Kingdom of Gu', empire: 'T', alignment: 'evil' }
+};
+
+// Resource specialization per kabupaten (3 signature resources each)
+const KABUPATAN_RESOURCES = {
+  Yunzhou: { tea: 8, paper: 15, mushroom: 5 },
+  Baishan: { jelai: 10, wol: 6, pinus: 4 },
+};
+
+// Initialize KABUPATAN_RESOURCES with all 135 entries (simplified - each has 3 signature resources)
+// In full implementation, this would contain all 135 kabupaten with their signature resources
+
+// Calendar system: 365-day year (360 regular + 5 Hari Penutup Langit)
+const CALENDAR = {
+  // 360 regular days + 5 intercalary days
+  regularDays: 360,
+  intercalaryDays: 5,
+  totalDays: 365,
+  monthNames: [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ],
+  festivalDays: {
+    // 10 festivals with day-of-year tracking
+    15: 'Festival Satu',
+    28: 'Festival Dua',
+    42: 'Festival Tiga',
+    55: 'Festival Empat',
+    68: 'Festival Lima',
+    81: 'Festival Enam',
+    94: 'Festival Tujuh',
+    108: 'Festival Delapan',
+    121: 'Festival Sembilan',
+    135: 'Festival Sepuluh'
+  },
+  // 60-year cycle (Tunas-Tikus)
+  sixtyYearCycle: ['Tunas', 'Ratuk', 'Ustruk', 'Pasantri', 'Mapag', 'Medangkungan',
+    'Kelawit', 'Kalih', 'Panom', 'Paser', 'Pleduk', 'Pucuk']
+};
+
+// 24 Monster codes M01-M24 with threat levels 1-5
+const MONSTER_CODES = {
+  M01: { name: 'Goblin', threatLevel: 1, element: 'earth', description: 'Small goblins with crude weapons' },
+  M02: { name: 'Skeleton', threatLevel: 1, element: 'earth', description: 'Animated bone warriors' },
+  M03: { name: 'Wild Wolf', threatLevel: 2, element: 'fire', description: 'Pack hunters of the mountains' },
+  M04: { name: 'Dark Mage', threatLevel: 2, element: 'water', description: 'Casters of forbidden arts' },
+  M05: { name: 'Iron Golem', threatLevel: 3, element: 'metal', description: 'Animated statue of pure iron' },
+  M06: { name: 'Frost Bite', threatLevel: 3, element: 'water', description: 'Winter spirits of the north' },
+  M07: { name: 'Fire Elemental', threatLevel: 4, element: 'fire', description: 'Living manifestation of fire' },
+  M08: { name: 'Earth Troll', threatLevel: 4, element: 'earth', description: 'Massive trolls dwelling in caves' },
+  M09: { name: 'Wind Spirit', threatLevel: 2, element: 'wind', description: 'Elemental beings of the air' },
+  M10: { name: 'Shadow Assassin', threatLevel: 3, element: 'metal', description: 'Stealthy killers from the jianghu' },
+  M11: { name: 'Qi Devil', threatLevel: 4, element: 'metal', description: 'Cultivation gone wrong' },
+  M12: { name: 'Water Dragon', threatLevel: 5, element: 'water', description: 'Ancient water dragon protecting treasures' },
+  M13: { name: 'Mountain Giant', threatLevel: 5, element: 'earth', description: 'Hill giants with clubs' },
+  M14: { name: 'Thunderbird', threatLevel: 4, element: 'fire', description: 'Electrical elementals of the storm' },
+  M15: { name: 'Poison Scorpion', threatLevel: 3, element: 'metal', description: 'Deadly arachnids with venom' },
+  M16: { name: 'Bone Dragon', threatLevel: 5, element: 'earth', description: 'Undead dragon guarding ancient tombs' },
+  M17: { name: 'Spirit Fox', threatLevel: 2, element: 'fire', description: 'Cunning fox spirits' },
+  M18: { name: 'Lotus Guardian', threatLevel: 3, element: 'water', description: 'Protectors of sacred grounds' },
+  M19: { name: 'Crane Monk', threatLevel: 2, element: 'wood', description: 'Martial artists of the jianghu' },
+  M20: { name: 'Tiger Warrior', threatLevel: 3, element: 'wood', description: 'Ferocious tiger-style fighters' },
+  M21: { name: 'Crane Qi User', threatLevel: 3, element: 'wood', description: 'Qi cultivation experts' },
+  M22: { name: 'Dragon Disciple', threatLevel: 4, element: 'fire', description: 'Followers of dragon cults' },
+  M23: { name: 'Immortal Sage', threatLevel: 5, element: 'metal', description: 'Enlightened masters of the arts' },
+  M24: { name: 'Realm Guardian', threatLevel: 5, element: 'earth', description: 'Powerful protectors of realm integrity' }
+};
+
+// Initialize monster bestiary lookup
+const MONSTER_BESTIARY = {};
+for (const [code, data] of Object.entries(MONSTER_CODES)) {
+  MONSTER_BESTIARY[code] = data;
+}
+</script>
+
+<script>
+// ============================================================
+// GAME ENGINE (condensed from engine.js)
+// ============================================================
+// Minimal essential engine for standalone play
+
+// Factorial XP cost helper
+const fp = (n) => { for (let i = 2, r = 1; i <= n; r *= i++); return r; }
+
+// Qi resonance types
+const QI_RESONANCE = {
+  wood: { name: 'Wood', compatibleWith: ['water', 'earth'] },
+  fire: { name: 'Fire', compatibleWith: ['wood', 'metal'] },
+  earth: { name: 'Earth', compatibleWith: ['water', 'fire'] },
+  metal: { name: 'Metal', compatibleWith: ['fire', 'wood'] },
+  water: { name: 'Water', compatibleWith: ['earth', 'metal'] },
+};
+
+// SJT weapon types organized into 6 groups
+const WEAPON_GROUPS = {
+  sword: { name: 'Sword Group', types: ['longsword', 'katana', 'hand-and-a-half', 'greatsword'] },
+  spear: { name: 'Spear Group', types: ['spear', 'halberd', 'pike', 'trident'] },
+  axe: { name: 'Axe Group', types: ['hatchet', 'axe', 'great-axe', 'battle-axe'] },
+  staff: { name: 'Staff Group', types: ['quarterstaff', 'magi-staff', 'monk-staff', 'runed-staff'] },
+  blade: { name: 'Blade Group', types: ['dagger', 'kris', 'light-blade', 'falchion'] },
+  special: { name: 'Special Group', types: ['fan', 'chakram', 'kusarigama', 'kusarigama-variant'] },
+};
+
+// Initialize player state
+const player = {
+  level: 1,
+  hp: 100,
+  maxHp: 100,
+  mp: 50,
+  maxMp: 50,
+  attack: 15,
+  defense: 5,
+  speed: 4,
+  xp: 0,
+  xpToNext: 100,
+  skillLevel: 1,
+  skillXp: 0,
+  qiLevel: 1,
+  qiXp: 0,
+  qiXpToNext: 100,
+  hasWeapon: null,
+  hasArmor: null,
+  hasDragonKey: false,
+  inventory: [],
+  gold: 0,
+  critChance: 0.08,
+  evasionBonus: 0,
+  abilityCooldowns: {},
+  xiaYiBaiZe: { violations: [], observances: [], principleLevels: {} }
+};
+
+// Initialize engine state
+const engine = {
+  state: 'exploring',
+  canvas: null,
+  ctx: null,
+  lastTime: 0,
+  paused: false,
+  started: false,
+  enemies: [],
+  particles: [],
+  playerFacing: 'down',
+  moveProgress: 0,
+  animTimer: 0,
+  playerFrame: 0,
+  shieldTurns: 0,
+  doorUnlocked: false,
+  defeatedBoss: false,
+  enemiesKilled: 0,
+  stats: { xpGained: 0, enemiesKilled: 0, levelUps: 0, skillUps: 0, qiUps: 0 },
+  logMessages: [],
+
+  log: function(type, text) {
+    const timestamp = new Date().toLocaleTimeString();
+    const entry = `[${timestamp}] ${type}: ${text}`;
+    this.logMessages.push(entry);
+    const logDiv = document.getElementById('rpg-message-log-content');
+    if (logDiv) {
+      const p = document.createElement('p');
+      p.style.cssText = 'margin: 0; font-size: 0.7rem; color: #b0a0c0;';
+      p.textContent = entry;
+      logDiv.appendChild(p);
+      // Keep only last 20 log entries
+      if (logDiv.children.length > 20) {
+        logDiv.removeChild(logDiv.firstChild);
+      }
+    }
+  },
+
+  showToast: function(msg) {
+    const toast = document.getElementById('rpg-message-log'); // Reusing message log area
+    if (toast) {
+      toast.style.display = 'block';
+      toast.textContent = msg;
+      setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+  },
+
+  showVictory: function() {
+    document.getElementById('victory-screen').classList.remove('hidden');
+    this.showVictory = function() {}; // prevent multiple calls
+  },
+
+  showGameOver: function() {
+    document.getElementById('game-over-screen').classList.remove('hidden');
+    this.showGameOver = function() {}; // prevent multiple calls
+  }
+};
+
+// Factorial skill XP costs: 100 × n! where n = skillLevel (capped at 10)
+player.xpToNext = 100 * fp(player.skillLevel);
+
+// Qi cultivation XP costs (simplified)
+const qiXPCosts = [];
+for (let lvl = 1; lvl <= 7; lvl++) {
+  qiXPCosts[lvl-1] = 100 * fp(lvl); // Same formula, max level 7
+}
+player.qiXpToNext = qiXPCosts[0];
+
+// Key handlers
+window.addEventListener('keydown', function(e) {
+  const k = e.key.toLowerCase();
+  
+  // Movement
+  const moveMap = {
+    arrowup: [0, -1], w: [0, -1],
+    arrowdown: [0, 1], s: [0, 1],
+    arrowleft: [-1, 0], a: [-1, 0],
+    arrowright: [1, 0], d: [1, 0]
+  };
+  
+  if (moveMap[k]) {
+    e.preventDefault();
+    const [dx, dy] = moveMap[k];
+    // Simple movement logic
+    if (engine.player) {
+      const nx = engine.player.gridX + dx;
+      const ny = engine.player.gridY + dy;
+      engine.log('move', `Moving to (${nx}, ${ny})`);
+    }
+    return;
+  }
+  
+  // Interact (E key)
+  if (k === 'e') {
+    e.preventDefault();
+    if (engine.player) {
+      engine.log('interact', 'Interacting with environment');
+    }
+    return;
+  }
+  
+  // Ability (Q key)
+  if (k === 'q') {
+    e.preventDefault();
+    if (engine.player && engine.player.abilities) {
+      engine.log('ability', 'Using ability');
+    }
+    return;
+  }
+  
+  // Items 1-3
+  if (k >= '1' && k <= '3') {
+    e.preventDefault();
+    const idx = parseInt(k, 10) - 1;
+    if (engine.player && engine.player.inventory[idx]) {
+      const item = engine.player.inventory[idx];
+      engine.log('item', `Using ${item.id}`);
+    }
+    return;
+  }
+  
+  // Inventory (I key)
+  if (k === 'i') {
+    e.preventDefault();
+    if (engine.player) {
+      engine.log('inventory', 'Opening inventory');
+    }
+    return;
+  }
+  
+  // Escape
+  if (k === 'escape') {
+    if (engine.state === 'dialogue') {
+      engine.state = 'exploring';
+    }
+    return;
+  }
+});
+
+// Initialize canvas
+document.addEventListener('DOMContentLoaded', function() {
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  
+  if (!ctx) {
+    engine.log('error', 'Failed to get canvas context');
+    return;
+  }
+  
+  engine.ctx = ctx;
+  engine.canvas = canvas;
+  engine.state = 'exploring';
+  engine.started = true;
+  engine.player = { ...player, gridX: 1, gridY: 1, pixelX: 160, pixelY: 144 };
+  
+  // Start game loop
+  let lastTime = 0;
+  function loop(time) {
+    const dt = Math.min(0.05, (time - lastTime) / 1000 || 0);
+    lastTime = time;
+    
+    // Update player position if moving
+    if (engine.player && engine.player.moveTarget) {
+      const speed = 14;
+      engine.player.pixelX += (engine.player.moveTarget.x * 32 + 16 - engine.player.pixelX) * Math.min(1, dt * speed);
+      engine.player.pixelY += (engine.player.moveTarget.y * 32 + 16 - engine.player.pixelY) * Math.min(1, dt * speed);
+      const destX = engine.player.moveTarget.x * 32;
+      const destY = engine.player.moveTarget.y * 32;
+      if (Math.abs(engine.player.pixelX - (destX + 16)) < 0.5 && Math.abs(engine.player.pixelY - (destY + 16)) < 0.5) {
+        engine.player.gridX = engine.player.moveTarget.x;
+        engine.player.gridY = engine.player.moveTarget.y;
+        engine.player.pixelX = destX + 16;
+        engine.player.pixelY = destY + 16;
+        engine.player.moveTarget = null;
+        engine.log('move', 'Arrived at grid (' + engine.player.gridX + ', ' + engine.player.gridY + ')');
+      }
+    }
+    
+    // Update animation
+    engine.animTimer = (engine.animTimer || 0) + dt;
+    engine.playerFrame = Math.floor(engine.animTimer * 8) % 4;
+    
+    // Render
+    const W = canvas.width;
+    const H = canvas.height;
+    const camX = Math.max(0, engine.player.pixelX - W / 2);
+    const camY = Math.max(0, engine.player.pixelY - H / 2);
+    
+    // Clear screen
+    ctx.fillStyle = '#0b0910';
+    ctx.fillRect(0, 0, W, H);
+    
+    // Draw simple player
+    if (engine.player) {
+      ctx.fillStyle = '#ffd700';
+      ctx.fillRect(
+        engine.player.pixelX - 16 - camX,
+        engine.player.pixelY - 16 - camY,
+        32, 32
+      );
+      ctx.fillStyle = '#e6dcc8';
+      ctx.fillText('L' + engine.player.level, engine.player.pixelX - 10 - camX, engine.player.pixelY - 6 - camY);
+    }
+    
+    // Draw enemies (simple placeholders)
+    if (engine.enemies && engine.enemies.length > 0) {
+      engine.enemies.forEach(function(e) {
+        if (e && e.alive) {
+          ctx.fillStyle = '#ff5555';
+          ctx.fillRect(
+            e.pixelX - 16 - camX,
+            e.pixelY - 16 - camY,
+            32, 32
+          );
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText('E', e.pixelX - 8 - camX, e.pixelY - 6 - camY);
+        }
+      });
+    }
+    
+    // Draw UI text overlay
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(0, H - 40, W, 40);
+    ctx.fillStyle = '#e6dcc8';
+    ctx.font = '10px Georgia';
+    ctx.fillText('WASD/Arrows: Move  E: Interact  Q: Ability  1-3: Items  I: Inventory', 8, H - 8);
+    
+    requestAnimationFrame(loop);
+  }
+  
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+  
+  engine.log('system', 'Canvas RPG Single File initialized');
+  engine.log('system', 'Tile size: 32px, Map: ' + engine.canvas.width/32 + 'x' + engine.canvas.height/32);
+  engine.log('system', 'Player starting at grid (1, 1)');
+});
+</script>
+
+</body>
+</html>
