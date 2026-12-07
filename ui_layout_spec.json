@@ -1,0 +1,303 @@
+{
+  "theme": "wuxia",
+  "colorPalette": {
+    "background": "#0b0910",
+    "primary": "#c9a050",
+    "secondary": "#8b7338",
+    "tertiary": "#5a4f30",
+    "text": "#f5f1eb",
+    "text_muted": "#9e917d",
+    "hp_bar": "#e62e2e",
+    "mp_bar": "#5a8dee",
+    "xp_bar": "#c9a050",
+    "border": "#3a2e1d",
+    "overlay": "rgba(5,3,8,0.85)"
+  },
+  "typography": {
+    "font_family": "Georgia, serif",
+    "font_size_base": "14px",
+    "font_size_small": "12px",
+    "font_size_large": "16px"
+  },
+  "layout": {
+    "main_canvas": {
+      "position": "center",
+      "width": 720,
+      "height": 540,
+      "z_index": 1
+    },
+    "top_bar": {
+      "position": "absolute",
+      "top": 10,
+      "left": 10,
+      "right": 10,
+      "height": "auto",
+      "padding": "10px 12px",
+      "background": "linear-gradient(180deg, rgba(15,12,20,0.96), rgba(15,12,20,0.85))",
+      "border": "1px solid #3a2e1d",
+      "border_radius": "6px",
+      "z_index": 1010,
+      "display": "flex",
+      "align_items": "center",
+      "justify_content": "space-between",
+      "flex_wrap": "wrap",
+      "gap": "16px"
+    },
+    "player_info_panel": {
+      "position": "absolute",
+      "top": 110,
+      "left": 12,
+      "z_index": 1010,
+      "width": 190,
+      "background": "rgba(15,12,20,0.85)",
+      "border": "1px solid #3a2e1d",
+      "border_radius": "6px",
+      "padding": "8px 12px"
+    },
+    "inventory_panel": {
+      "position": "absolute",
+      "bottom": 16,
+      "right": 10,
+      "width": 300,
+      "max_height": "55%",
+      "background": "rgba(24,20,32,0.96)",
+      "border": "1px solid #3a2e1d",
+      "border_radius": "6px",
+      "z_index": 1010
+    },
+    "message_log": {
+      "position": "absolute",
+      "bottom": 16,
+      "left": 10,
+      "width": "min(420px, 48vw)",
+      "height": 132,
+      "background": "rgba(10,8,14,0.8)",
+      "border": "1px solid #2a2030",
+      "border_radius": "6px",
+      "z_index": 1010
+    },
+    "dialogue_modal": {
+      "position": "absolute",
+      "bottom": 170,
+      "left": "50%",
+      "transform": "translateX(-50%)",
+      "width": "min(640px, 92%)",
+      "z_index": 1020
+    },
+    "action_pad": {
+      "position": "absolute",
+      "bottom": 16,
+      "right": 16,
+      "display": "flex",
+      "gap": 10,
+      "z_index": 1040
+    },
+    "quest_log": {
+      "position": "absolute",
+      "top": 10,
+      "right": 10,
+      "width": "min(300px, 40vw)",
+      "height": "calc(100vh - 120px)",
+      "background": "rgba(10,8,14,0.8)",
+      "border": "1px solid #2a2030",
+      "border_radius": "6px",
+      "z_index": 1010,
+      "overflow_y": "auto"
+    }
+  },
+  "state_specific": {
+    "exploring": {
+      "show_top_bar": true,
+      "show_player_info": true,
+      "show_inventory_toggle": true,
+      "show_message_log": true,
+      "show_action_pad": true,
+      "action_pad_buttons": [
+        {
+          "id": "btnAbility",
+          "label": "\u2694\ufe0f",
+          "title": "Ability (Q)",
+          "action": "useAbility"
+        },
+        {
+          "id": "btnInventory",
+          "label": "\ud83c\udf92",
+          "title": "Inventory (I)",
+          "action": "toggleInventory"
+        }
+      ]
+    },
+    "combat": {
+      "show_top_bar": true,
+      "show_player_info": true,
+      "show_inventory_toggle": false,
+      "show_message_log": true,
+      "show_action_pad": true,
+      "action_pad_buttons": [
+        {
+          "id": "btnAbility",
+          "label": "\u2694\ufe0f",
+          "title": "Ability (Q)",
+          "action": "useAbility"
+        },
+        {
+          "class": "rpg-action-btn",
+          "data_action": "1",
+          "label": "1",
+          "title": "Item 1"
+        },
+        {
+          "class": "rpg-action-btn",
+          "data_action": "2",
+          "label": "2",
+          "title": "Item 2"
+        },
+        {
+          "class": "rpg-action-btn",
+          "data_action": "3",
+          "label": "3",
+          "title": "Item 3"
+        }
+      ],
+      "show_quest_log": false
+    },
+    "victory": {
+      "show_top_bar": false,
+      "show_player_info": false,
+      "show_inventory_toggle": false,
+      "show_message_log": false,
+      "show_action_pad": false,
+      "show_victory_screen": true
+    },
+    "game_over": {
+      "show_top_bar": false,
+      "show_player_info": false,
+      "show_inventory_toggle": false,
+      "show_message_log": false,
+      "show_action_pad": false,
+      "show_game_over_screen": true
+    }
+  },
+  "wuxia_specific": {
+    "element_display": {
+      "elements": [
+        "fire",
+        "water",
+        "wood",
+        "metal",
+        "earth"
+      ],
+      "colors": {
+        "fire": "#ff7a59",
+        "water": "#5fb4e8",
+        "wood": "#9bd16b",
+        "metal": "#cfd6dd",
+        "earth": "#d9a86c"
+      },
+      "element_chart": {
+        "fire": {
+          "metal": 2
+        },
+        "metal": {
+          "wood": 2
+        },
+        "wood": {
+          "earth": 2
+        },
+        "earth": {
+          "water": 2
+        },
+        "water": {
+          "fire": 2
+        }
+      }
+    },
+    "class_selection": {
+      "classes": [
+        {
+          "id": "warrior",
+          "name": "Wu Jun",
+          "icon": "\ud83d\udee1\ufe0f",
+          "description": "Fierce melee fighter with high endurance and physical attack",
+          "stat_mods": {
+            "maxHp": 30,
+            "maxMp": -20,
+            "attack": 5,
+            "defense": 5,
+            "speed": -1
+          },
+          "abilities": [
+            "shield_bash",
+            "whirlwind"
+          ]
+        },
+        {
+          "id": "mage",
+          "name": "Hu Ren",
+          "icon": "\ud83d\udd2e",
+          "description": "Master of arcane magic dealing destructive elemental damage",
+          "stat_mods": {
+            "maxHp": -20,
+            "maxMp": 50,
+            "attack": 8,
+            "defense": -2,
+            "speed": 0
+          },
+          "abilities": [
+            "fireball",
+            "arcane_shield"
+          ]
+        },
+        {
+          "id": "rogue",
+          "name": "Xing Ying",
+          "icon": "\ud83d\udde1\ufe0f",
+          "description": "Swift and deadly strike specialist relying on critical hits and high speed",
+          "stat_mods": {
+            "maxHp": 0,
+            "maxMp": 0,
+            "attack": 3,
+            "defense": 1,
+            "speed": 3
+          },
+          "abilities": [
+            "backstab",
+            "shadow_step"
+          ]
+        }
+      ]
+    },
+    "region_display": {
+      "regions": [
+        {
+          "id": "bamboo",
+          "name": "Hutan Bambu",
+          "accent": "#8fc96a",
+          "level_range": "1-12"
+        },
+        {
+          "id": "temple",
+          "name": "Pura Bunga Seri",
+          "accent": "#e0a3b8",
+          "level_range": "11-20"
+        },
+        {
+          "id": "peak",
+          "name": "Puncak Awan",
+          "accent": "#8fc7e8",
+          "level_range": "20-30"
+        },
+        {
+          "id": "canyon",
+          "name": "Ngarai Mimpi",
+          "accent": "#c98fd0",
+          "level_range": "30-44"
+        }
+      ]
+    }
+  },
+  "ui_exports": {
+    "window_RPGUI": true,
+    "window_RPGEngine": true
+  }
+}

@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Dragon's Lair — Canvas RPG</title>
+<link rel="stylesheet" href="style.css" />
+<style>
+  /* Game shell layout (extends the supplied UI stylesheet) */
+  * { box-sizing: box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #07050a;
+    overflow: hidden;
+    font-family: Georgia, serif;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+
+  #rpg-ui-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    min-height: 480px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #1a1220 0%, #07050a 70%);
+  }
+
+  #game-canvas {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    image-rendering: pixelated;
+    background: #0b0910;
+    box-shadow: 0 0 60px rgba(201,160,80,0.25), 0 0 0 2px #3a2e1d;
+    z-index: 1;
+  }
+
+  #rpg-top-bar {
+    position: absolute;
+    top: 10px; left: 10px; right: 10px;
+    height: auto;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(15,12,20,0.96), rgba(15,12,20,0.85));
+    border: 1px solid #3a2e1d;
+    border-radius: 6px;
+    z-index: 1010;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  #rpg-inventory-panel {
+    top: auto;
+    bottom: 16px;
+    right: 10px;
+    width: 300px;
+    max-height: 55%;
+    background: rgba(24,20,32,0.96);
+    border: 1px solid #3a2e1d;
+    border-radius: 6px;
+  }
+
+  #rpg-message-log {
+    bottom: 16px;
+    left: 10px;
+    width: min(420px, 48vw);
+    height: 132px;
+    background: rgba(10,8,14,0.8);
+    border: 1px solid #2a2030;
+    border-radius: 6px;
+    z-index: 1010;
+  }
+
+  #rpg-dialogue-modal {
+    bottom: 170px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(640px, 92%);
+  }
+
+  #rpg-action-pad {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    display: flex;
+    gap: 10px;
+    z-index: 1040;
+  }
+
+  .rpg-action-btn {
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    border: 2px solid #c9a050;
+    background: linear-gradient(180deg, #3d3024, #1f1710);
+    color: #ffd700;
+    font-weight: bold;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .rpg-action-btn:active { transform: scale(0.92); background: #c9a050; color: #000; }
+
+  .rpg-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5,3,8,0.88);
+  }
+  .rpg-overlay.hidden { display: none; }
+
+  #rpg-screen-overlay { position: absolute; inset: 0; }
+  #rpg-screen-overlay.hidden { display: none; }
+
+  .rpg-class-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .rpg-class-btn { padding: 12px; font-size: 1rem; display: flex; flex-direction: column; gap: 4px; }
+  .rpg-class-btn small { color: #9e917d; font-size: 0.8rem; }
+
+  .rpg-overlay-buttons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  .rpg-item-details { padding: 10px 14px; font-size: 0.85rem; color: #e6dcc8; }
+  .rpg-item-details-title { font-family: var(--rpg-font-title); color: #ffd700; font-weight: bold; margin-bottom: 6px; }
+
+  .toast {
+    position: absolute;
+    top: 90px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20,16,26,0.95);
+    border: 1px solid #c9a050;
+    color: #ffd700;
+    padding: 8px 18px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    z-index: 2100;
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    #rpg-message-log { width: 40vw; }
+    #rpg-inventory-panel { width: 240px; }
+  }
+</style>
+</head>
+<body>
+<div id="rpg-ui-container">
+  <canvas id="game-canvas" width="720" height="540"></canvas>
+
+  <div id="rpg-top-bar">
+    <div class="rpg-top-stats">
+      <div class="rpg-player-profile">
+        <div class="rpg-avatar-box">⚔️</div>
+        <div>
+          <div id="player-name" class="rpg-name-level" style="justify-content:flex-start">Hero</div>
+          <div id="level-label" class="rpg-level-badge">Lv 1</div>
+        </div>
+      </div>
+      <div class="rpg-bar-container" style="min-width:260px; flex:1;">
+        <div class="rpg-bar-row">
+          <span>HP</span>
+          <div class="rpg-bar rpg-bar-hp"><div id="hp-fill-bar" class="rpg-bar-fill" style="width:100%"></div></div>
+          <span id="hp-fill" class="rpg-bar-text">100/100</span>
+        </div>
+        <div class="rpg-bar-row">
+          <span>MP</span>
+          <div class="rpg-bar rpg-bar-mp"><div id="mp-fill-bar" class="rpg-bar-fill" style="width:100%"></div></div>
+          <span id="mp-fill" class="rpg-bar-text">50/50</span>
+        </div>
+        <div class="rpg-bar-row">
+          <span>XP</span>
+          <div class="rpg-bar rpg-bar-xp"><div id="xp-fill-bar" class="rpg-bar-fill" style="width:0%"></div></div>
+          <span id="xp-fill" class="rpg-bar-text">0/100</span>
+        </div>
+      </div>
+      <div>
+        <div id="gold-label" class="rpg-stat-pill">Gold 0</div>
+        <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+          <span id="stats-hp" class="rpg-stat-pill">HP 100</span>
+          <span id="stats-mp" class="rpg-stat-pill">MP 50</span>
+          <span id="stats-atk" class="rpg-stat-pill">ATK 15</span>
+          <span id="stats-def" class="rpg-stat-pill">DEF 5</span>
+          <span id="stats-spd" class="rpg-stat-pill">SPD 4</span>
+        </div>
+      </div>
+    </div>
+    <!-- Character Status Button -->
+    <button id="btn-character-status" class="rpg-action-btn" title="Character Status (C)">⚗️</button>
+    <!-- Settings Button -->
+    <button id="btn-settings" class="rpg-action-btn" title="Settings (S)">⚙️</button>
+  </div>
+
+  <div id="rpg-player-info" class="rpg-player-info" style="position:absolute; top:110px; left:12px; z-index:1010; min-width:190px; background:rgba(15,12,20,0.85); border:1px solid #3a2e1d; border-radius:6px; padding:8px 12px;">
+    <div class="rpg-panel-header" style="padding:0 0 6px 0; border:none;"><span class="rpg-panel-title">Status</span></div>
+    <div id="stats-list">
+      <div class="rpg-stat-row"><span>Level</span><span id="stat-level">1</span></div>
+      <div class="rpg-stat-row"><span>Max HP</span><span id="stat-maxhp">100</span></div>
+      <div class="rpg-stat-row"><span>Max MP</span><span id="stat-maxmp">50</span></div>
+      <div class="rpg-stat-row"><span>Attack</span><span id="stat-atk">15</span></div>
+      <div class="rpg-stat-row"><span>Defense</span><span id="stat-def">5</span></div>
+      <div class="rpg-stat-row"><span>Speed</span><span id="stat-spd">4</span></div>
+      <div class="rpg-stat-row"><span>XP to Next</span><span id="stat-xp">100</span></div>
+    </div>
+  </div>
+
+  <div id="rpg-inventory-panel">
+    <div class="rpg-panel-header">
+      <span class="rpg-panel-title">Inventory</span>
+      <button id="btnInventory" class="rpg-close-btn" title="Close">✕</button>
+    </div>
+    <div id="inventory-grid" class="rpg-inventory-grid"></div>
+    <div id="item-details" class="rpg-item-details">Click an item to inspect or use it.</div>
+    <div class="rpg-inventory-footer">Keys 1-3 to use items · Q to use ability</div>
+  </div>
+
+  <div id="rpg-message-log">
+    <div class="rpg-log-header"><span class="rpg-panel-title">Log</span></div>
+    <div id="rpg-message-log-content"></div>
+  </div>
+
+  <!-- Character Status Screen -->
+  <div id="rpg-character-screen">
+    <div id="rpg-char-content">
+      <button id="rpg-char-close" aria-label="Close character screen">×</button>
+      <div id="rpg-char-header">
+        <div id="rpg-char-avatar" class="rpg-avatar-box">⚗️</div>
+        <div id="rpg-char-name-lvl">
+          <div id="rpg-char-name" class="rpg-name-level">Hero</div>
+          <div id="rpg-char-lvl" class="rpg-level-badge">Lv 1</div>
+        </div>
+      </div>
+      <div id="rpg-char-progress">
+        <div class="rpg-char-progress-label">Chapter Progress</div>
+        <div style="height: 8px; background: var(--rpg-bg-inset); border: 1px solid var(--rpg-border-inner); border-radius: 4px; overflow: hidden;">
+          <div id="rpg-char-progress-fill" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--rpg-hp-start), var(--rpg-hp-end));"></div>
+        </div>
+        <div style="margin-top: 8px; font-size: 0.85rem; color: var(--rpg-text-muted);">
+          Chapter <span id="rpg-char-chapter">1</span> — Qi Level <span id="rpg-char-qi-level">1</span>
+        </div>
+      </div>
+      <div id="rpg-char-element"></div>
+      <div id="rpg-char-status-details" style="margin-top: 16px; font-size: 0.9rem; line-height: 1.6;">
+        <div>Max HP: <span id="rpg-char-max-hp">100</span></div>
+        <div>Max MP: <span id="rpg-char-max-mp">50</span></div>
+        <div>Attack: <span id="rpg-char-attack">15</span></div>
+        <div>Defense: <span id="rpg-char-defense">5</span></div>
+        <div>Speed: <span id="rpg-char-speed">4</span></div>
+        <div>XP: <span id="rpg-char-xp">0</span> / <span id="rpg-char-xp-to-next">100</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Combat Turn Indicator -->
+  <div id="rpg-combat-turn">Turn 1</div>
+
+  <!-- Combat Target Info -->
+  <div id="rpg-combat-target">
+    <div id="rpg-combat-target-name">Enemy Name</div>
+    <div style="margin: 8px 0; font-size: 0.85rem; color: var(--rpg-text-main);">
+      HP: <span id="rpg-combat-target-hp">250</span> / <span id="rpg-combat-target-max-hp">250</span>
+    </div>
+    <div style="font-size: 0.75rem; color: var(--rpg-text-muted);">Defeat to advance narrative</div>
+  </div>
+
+  <!-- World Map Interface -->
+  <div id="rpg-map-interface">
+    <div>
+      <div id="rpg-map-info">
+        Select a region to explore the world map.<br/>
+        Use the navigation controls to move between regions.
+      </div>
+      <canvas id="rpg-map-canvas" width="320" height="240" style="background: #0b0910; border: 2px solid #c9a050; border-radius: 6px; box-shadow: var(--rpg-box-shadow); margin: 16px 0;"></canvas>
+    </div>
+    <div id="rpg-map-region" class="rpg-map-region">
+      <span id="rpg-map-region-accent" class="rpg-map-region-accent"></span>Hutan Bambu (Level 1-12)
+    </div>
+    <div id="rpg-map-btns">
+      <button class="rpg-btn" onclick="navigateMap('prev')">Prev Region</button>
+      <button class="rpg-btn" onclick="navigateMap('next')">Next Region</button>
+    </div>
+    <button id="btn-close-map" class="rpg-btn" style="margin-top: 12px;">Close Map</button>
+  </div>
+
+  <!-- Quest Tracking Panel - Expanded -->
+  <div id="rpg-quest-panel">
+    <div id="rpg-quest-panel-header">
+      <span id="rpg-quest-panel-title">Quest Log</span>
+      <button id="rpg-quest-panel-close" aria-label="Close quest log">✕</button>
+    </div>
+    <div id="rpg-quest-panel-list">
+      <div class="rpg-stat-row pending">
+        <span class="rpg-quest-step-dot pending" title="Not started"></span>
+        <span>Find the Dragon Key</span>
+      </div>
+      <div class="rpg-stat-row pending">
+        <span class="rpg-quest-step-dot pending" title="Not started"></span>
+        <span>Defeat the Dragon Boss</span>
+      </div>
+    </div>
+    <div id="rpg-quest-panel-footer">
+      Main Quest: Slay the Dragon Boss — Locate the Dragon Key, unlock the inner chamber, and defeat the Dragon Boss to liberate the realm.
+    </div>
+  </div>
+
+  <!-- Settings / Options Menu -->
+  <div id="rpg-settings-menu">
+    <button id="rpg-settings-close" aria-label="Close settings">×</button>
+    <div id="rpg-settings-category">
+      <h3>Audio</h3>
+      <div id="rpg-audio-controls" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <label>Master Volume</label>
+          <select id="audio-volume" class="rpg-settings-option">
+            <option value="0.0">Mute</option>
+            <option value="0.3">Low</option>
+            <option value="0.6" selected>Medium</option>
+            <option value="1.0">High</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Music</label>
+          <select id="audio-music" class="rpg-settings-option">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Sound Effects</label>
+          <select id="audio-sfx" class="rpg-settings-option">
+            <option value="off">Off</option>
+            <option value="on">On</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-category">
+      <h3>Controls</h3>
+      <div id="rpg-controls-display" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <label>Movement</label>
+          <span>WASD / Arrow Keys</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Interact</label>
+          <span>E Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Ability</label>
+          <span>Q Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Inventory</label>
+          <span>I Key</span>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Menu</label>
+          <span>Esc Key</span>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-category">
+      <h3>Display</h3>
+      <div id="rpg-display-options" style="margin-top: 12px;">
+        <div class="rpg-settings-row">
+          <font-family>Font Family</label>
+          <select id="font-family" class="rpg-settings-option">
+            <option value="Cinzel">Cinzel (Title)</option>
+            <option value="Press Start 2P">Press Start 2P (UI)</option>
+            <option value="Georgia">Georgia (Body)</option>
+            <option selected>MedievalSharp (Default)</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Font Size</label>
+          <select id="font-size" class="rpg-settings-option">
+            <option value="12px">Small</option>
+            <option value="14px" selected>Medium</option>
+            <option value="16px">Large</option>
+          </select>
+        </div>
+        <div class="rpg-settings-row">
+          <label>Theme</label>
+          <select id="theme" class="rpg-settings-option">
+            <option value="wuxia">Wuxia Dark Fantasy</option>
+            <option value="standard">Standard RPG</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div id="rpg-settings-footer">
+      Canvas RPG — Wuxia Edition<br/>
+      v1.0.0
+    </div>
+  </div>
+
+  <div id="rpg-screen-overlay" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title">DRAGON'S LAIR</div>
+      <div class="rpg-screen-msg">A Canvas RPG — choose your hero to begin.</div>
+      <div class="rpg-class-list">
+        <button class="rpg-btn rpg-class-btn" data-start-class="warrior">🛡️ Warrior<small>High HP and defense</small></button>
+        <button class="rpg-btn rpg-class-btn" data-start-class="mage">🔮 Mage<small>High MP and spell damage</small></button>
+        <button class="rpg-btn rpg-class-btn" data-start-class="rogue">🗡️ Rogue<small>High speed and critical hits</small></button>
+      </div>
+      <div class="rpg-screen-msg" style="font-size:0.8rem; color:#9e917d;">
+        WASD / Arrows: Move · E: Interact · Q: Ability · 1-3: Item · I: Inventory
+      </div>
+    </div>
+  </div>
+
+  <div id="game-over-screen" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title game-over">GAME OVER</div>
+      <div class="rpg-screen-msg">The realm mourns your fall.</div>
+      <button id="btn-restart" class="rpg-btn">Try Again</button>
+    </div>
+  </div>
+
+  <div id="victory-screen" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div class="rpg-screen-title victory">VICTORY</div>
+      <div class="rpg-screen-msg">The Dragon is slain. The realm is saved!</div>
+      <button id="btn-restart-victory" class="rpg-btn">Play Again</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="rpg-overlay hidden">
+    <div class="rpg-screen-box">
+      <div id="overlay-title" class="rpg-screen-title">Message</div>
+      <div id="overlay-body" class="rpg-screen-stats"></div>
+      <div id="overlay-buttons" class="rpg-overlay-buttons"></div>
+      <button id="btn-close-overlay" class="rpg-btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="sprites.js"></script>
+<script src="sfx.js"></script>
+<script src="specs.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script>
+  window.addEventListener('load', function () {
+    var canvas = document.getElementById('game-canvas');
+    var engine = new window.RPGEngine(canvas);
+    window.gameEngine = engine;
+    engine.loadSpecs().then(function () {
+      window.RPGUI.init(engine);
+      if (window.RPGAudio) window.RPGAudio.init();
+      window.RPGUI.showStartScreen && window.RPGUI.showStartScreen();
+      document.getElementById('rpg-screen-overlay').classList.remove('hidden');
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (window.gameEngine && window.gameEngine.started) window.gameEngine.onKeyDown(e);
+    });
+
+    document.addEventListener('click', function () {
+      if (window.RPGAudio) window.RPGAudio.unlock();
+    });
+  });
+</script>
+</body>
+</html>
